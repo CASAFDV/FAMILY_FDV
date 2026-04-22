@@ -1,0 +1,110 @@
+// This is your Prisma schema file,
+// FAMILIAS CASA FDV - Sistema de Evaluación Semanal
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Usuario administrador
+model User {
+  id           String          @id @default(cuid())
+  username     String          @unique
+  password     String
+  name         String
+  role         String          @default("super_admin") // "super_admin" o "admin"
+  active       Boolean         @default(true)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  allowedCriteria AdminCriteria[]
+}
+
+// Criterios permitidos por administrador
+model AdminCriteria {
+  id           String     @id @default(cuid())
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  criteriaId   String
+  criteria     Criteria   @relation(fields: [criteriaId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+  
+  @@unique([userId, criteriaId])
+}
+
+// Familia/Casa
+model Family {
+  id           String     @id @default(cuid())
+  name         String     @unique
+  color        String     @default("#3b82f6") // Color de la familia
+  description  String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  students     Student[]
+}
+
+// Criterio de Evaluación
+model Criteria {
+  id           String     @id @default(cuid())
+  code         String     @unique // "asistencia", "puntualidad", etc.
+  name         String     // Nombre para mostrar
+  description  String?
+  icon         String     @default("star") // Nombre del icono
+  order        Int        @default(0) // Orden de aparición
+  active       Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  grades       WeeklyGrade[]
+  adminAccess  AdminCriteria[]
+}
+
+// Estudiante
+model Student {
+  id           String       @id @default(cuid())
+  studentId    String       @unique // Número de carnet/matricula
+  name         String
+  email        String?
+  familyId     String?
+  family       Family?      @relation(fields: [familyId], references: [id])
+  active       Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  weeklyGrades WeeklyGrade[]
+  comments     Comment[]
+}
+
+// Notas Semanales (por criterio)
+model WeeklyGrade {
+  id           String   @id @default(cuid())
+  studentId    String
+  student      Student  @relation(fields: [studentId], references: [id])
+  criteriaId   String
+  criteria     Criteria @relation(fields: [criteriaId], references: [id])
+  week         Int      // Número de semana (1-52)
+  year         Int      // Año
+  grade        Float    // Nota de 0 a 20
+  comments     String?  // Comentarios del administrador
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([studentId, week, year, criteriaId])
+}
+
+// Comentarios generales del administrador
+model Comment {
+  id           String   @id @default(cuid())
+  studentId    String
+  student      Student  @relation(fields: [studentId], references: [id])
+  week         Int
+  year         Int
+  comment      String
+  authorId     String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([studentId, week, year])
+}
